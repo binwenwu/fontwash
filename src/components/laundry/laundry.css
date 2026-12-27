@@ -1,0 +1,653 @@
+/* 机身上的实体入口 */
+#laundry .handle-label {
+  --x: 655;
+  --y: 12;
+  --w: 275;
+  --h: 49;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  color: #573018;
+  font-size: calc(25 * var(--u));
+  text-shadow: 0 0.06em 0.04em #fff5e8;
+  border-radius: 0.4em;
+  letter-spacing: 0.04em;
+}
+.handle-label svg {
+  width: 1em;
+  height: 1em;
+  stroke-width: 2.5;
+}
+#laundry .handle-label:hover,
+.plate:hover,
+#laundry .import-tab:hover {
+  color: #122cc7;
+}
+.deck-screw {
+  --l: 4%;
+  --t: 50%;
+  --d: 2.8%;
+}
+#laundry #tape {
+  padding: 0 8%;
+  justify-content: center;
+  align-items: flex-start;
+  flex-direction: column;
+  line-height: 1.12;
+  font-size: calc(30 * var(--s));
+  letter-spacing: 0;
+  animation: loadTape 0.46s cubic-bezier(0.18, 0.8, 0.38, 1.15);
+}
+@keyframes loadTape {
+  0% {
+    transform: translateZ(30px) translateY(-20%) rotateX(28deg);
+    opacity: 0.3;
+  }
+  70% {
+    transform: translateZ(-10px) translateY(4%);
+  }
+}
+#laundry:not([data-app-ready="true"]) #tape {
+  transform: translateY(-7%) translateZ(calc(38 * var(--s))) rotateX(12deg);
+  transition: transform 0.23s;
+}
+#fontName,
+.receipt-name {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#tape small {
+  color: #693f25;
+  font-size: 0.7em;
+  font-weight: 700;
+}
+#laundry #edit {
+  font-weight: normal;
+  -webkit-text-stroke: 0;
+  font-synthesis: none;
+  line-height: 1.08;
+}
+#laundry #edit::placeholder {
+  font-family: var(--face);
+}
+.import-tab {
+  position: absolute;
+  right: 2.8%;
+  top: 46%;
+  width: 9%;
+  height: 31%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.18em;
+  color: #1327a1;
+  font-size: calc(20 * var(--s));
+  font-weight: 800;
+}
+.import-tab svg {
+  width: 1.45em;
+  height: 1.45em;
+}
+#pen svg {
+  height: auto;
+}
+#laundry #latch {
+  writing-mode: vertical-rl;
+  font-size: calc(28 * var(--s));
+  letter-spacing: 0.11em;
+}
+#laundry .plate {
+  align-content: center;
+}
+.plate .screw {
+  --l: 7%;
+  --t: 50%;
+  --d: 6%;
+}
+.plate .screw:last-child {
+  --l: 93%;
+}
+.plate small {
+  font-size: calc(21 * var(--s));
+  color: #0922ac;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.plate:has(small) #count {
+  font-size: calc(25 * var(--s));
+  line-height: 1.25;
+}
+.status.warning .lamp {
+  filter: hue-rotate(-75deg);
+}
+#laundry .status span {
+  gap: 0.24em;
+  padding-left: 0.55em;
+}
+#laundry .status svg {
+  height: 1em;
+  width: 1em;
+}
+#laundry .status span svg:last-child {
+  width: 0.75em;
+}
+#laundry .status.warning span {
+  font-size: 0.93em;
+}
+#laundry .stub {
+  padding-top: 4%;
+  line-height: 1.1;
+  gap: 0;
+}
+#laundry .stub strong {
+  font-size: 1.11em;
+  white-space: nowrap;
+}
+#laundry .stub b {
+  padding-top: 3%;
+  margin-top: 2%;
+  font-size: 0.97em;
+}
+#laundry .stub b svg {
+  height: 1em;
+}
+#laundry .receipt-name {
+  color: #563f39;
+  font-size: 0.73em;
+}
+@container (width < 590px) {
+  #laundry .handle-label {
+    --x: 180;
+    --y: 55;
+    --w: 159;
+    --h: 38;
+    font-size: calc(16 * var(--u));
+  }
+  #laundry #tape {
+    font-size: calc(30 * var(--s));
+    padding: 0 7%;
+  }
+  #laundry .import-tab {
+    top: 49%;
+    font-size: calc(14 * var(--u));
+    right: 1.9%;
+    width: 10%;
+  }
+  #laundry #edit {
+    width: 78%;
+    left: 10%;
+  }
+  #laundry .plate {
+    --x: 56;
+    --w: 218;
+    padding-left: 0;
+    gap: 4%;
+    justify-content: flex-start;
+  }
+  #laundry .plate small {
+    font-size: calc(15 * var(--u));
+  }
+  #laundry .plate:has(small) #count {
+    font-size: calc(17 * var(--u));
+  }
+  #laundry .status span {
+    padding: 0;
+  }
+  #laundry .stub strong {
+    font-size: 1.07em;
+  }
+}
+@container (min-width:590px) and (max-width:900px) {
+  #laundry .handle-label {
+    font-size: calc(28 * var(--u));
+  }
+  #laundry .import-tab {
+    font-size: calc(24 * var(--s));
+  }
+  #laundry .plate small {
+    font-size: calc(24 * var(--s));
+  }
+  #laundry .stub strong {
+    font-size: 0.99em;
+  }
+}
+.dropzone,
+.notice {
+  position: fixed;
+  z-index: 10;
+  background: #fff4dc;
+  box-shadow: 0 7px 28px #11103e88;
+  color: #302325;
+}
+.dropzone {
+  inset: 4%;
+  display: grid;
+  place-content: center;
+  border: 4px dashed #092feb;
+  border-radius: 32px;
+  pointer-events: none;
+  background: #fff4dcf5;
+  font-size: clamp(17px, 3vw, 42px);
+}
+.notice {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 14px;
+  width: max-content;
+  max-width: 94%;
+  border-radius: 16px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(14px, 1.4vw, 18px);
+}
+.notice button {
+  color: #1726bc;
+  white-space: nowrap;
+  min-height: 32px;
+}
+
+/* 抽屉沿用机身的珐琅边、奶油塑料开关和纸张底色。 */
+.drawer {
+  position: fixed;
+  inset: 0;
+  width: min(92vw, 620px);
+  max-width: none;
+  max-height: none;
+  overflow: hidden;
+  background: linear-gradient(145deg, #ff8d1c, #ff5907 35%, #e44100);
+  padding: 10px;
+  border: 1px solid #f7a35a;
+  border-radius: 30px;
+  box-shadow:
+    inset 0 3px 3px #ffecae,
+    0 6px 0 #a9330a,
+    0 18px 55px #0a022bb0;
+  color: #23181b;
+  font-size: 16px;
+  line-height: 1.45;
+  font-weight: 500;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.drawer::backdrop {
+  background: #0408279e;
+  backdrop-filter: blur(4px);
+}
+.inside {
+  max-height: calc(94dvh - 26px);
+  display: flex;
+  flex-direction: column;
+  background: #fff5e6;
+  border-radius: 21px;
+  overflow: hidden;
+  box-shadow: 0 -2px 5px #762803;
+}
+.drawer-head,
+.drawer-bottom,
+.line,
+.tabs,
+.action,
+.verified,
+.rule,
+.naming span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.drawer-head,
+.drawer-bottom,
+.line,
+.tabs {
+  justify-content: space-between;
+}
+.drawer h2,
+.drawer h3,
+.drawer p {
+  margin: 0;
+}
+.drawer h2 {
+  font-size: 1.36rem;
+  letter-spacing: -0.03em;
+  font-weight: 850;
+}
+.drawer h3 {
+  font-size: 1.07rem;
+  font-weight: 800;
+}
+.drawer-head,
+.drawer-bottom {
+  flex-shrink: 0;
+  background: linear-gradient(#fff7df, #f6d5aa);
+  padding: 13px 22px;
+}
+.drawer-head button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: white;
+  background: linear-gradient(#2551ff, #071dab);
+  width: 35px;
+  height: 35px;
+  box-shadow:
+    0 3px 0 #071252,
+    inset 0 2px 1px #89b4ff;
+}
+.drawer-bottom {
+  border-top: 1px solid #cfad85;
+  color: #744124;
+}
+.drawer-bottom button,
+.linklike {
+  font-size: 0.91em;
+  font-weight: 750;
+  color: #1129b2;
+}
+.drawer-bottom button {
+  flex-shrink: 0;
+  min-height: 30px;
+}
+.drawer button:focus-visible,
+.drawer a:focus-visible,
+.drawer input:focus-visible {
+  outline: 3px solid #3154f9;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.drawer svg {
+  width: 1.25em;
+  height: 1.25em;
+}
+.drawer .tabs {
+  background: #edc99d;
+  gap: 3px;
+  padding: 5px 7px;
+  border-block: 1px solid #b385625c;
+  flex-shrink: 0;
+}
+.tabs button {
+  padding: 10px 0;
+  flex: 1;
+  font-size: 0.92em;
+  font-weight: 800;
+  border-radius: 10px;
+  color: #613315;
+}
+.tabs button[aria-pressed="true"] {
+  color: white;
+  background: linear-gradient(#2550f7, #1027bc);
+  box-shadow:
+    0 2px 2px #53270c63,
+    inset 0 1px 1px white;
+}
+.sheet {
+  padding: 22px 26px 26px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.sheet p,
+.sheet small {
+  font-size: 0.89em;
+  color: #654735;
+  margin: 0.55em 0 0.9em;
+}
+.sheet hr {
+  border: 0;
+  border-top: 2px dashed #c4a486;
+  margin: 20px 0;
+}
+.action,
+.sheet a.action {
+  display: inline-flex;
+  justify-content: center;
+  min-height: 40px;
+  color: #192794;
+  background: linear-gradient(#fff9ea, #f8dfb9);
+  box-shadow:
+    inset 0 1px 0 white,
+    0 2px 2px #88461f33;
+  border: 1px solid #b98d61;
+  border-radius: 12px;
+  padding: 7px 14px;
+  font-size: 0.9em;
+  font-weight: 750;
+  text-decoration: none;
+  cursor: pointer;
+}
+.action.primary {
+  background: linear-gradient(#3059ff, #081fb2);
+  border-color: #061385;
+  color: white;
+}
+.action:hover,
+.drawer-head button:hover {
+  filter: brightness(1.08);
+}
+.action:active {
+  transform: translateY(2px);
+}
+.sheet .confirm {
+  display: flex;
+  width: 100%;
+  margin-top: 16px;
+}
+.sheet pre,
+.manual-copy {
+  width: 100%;
+  color: #312425;
+  font-size: 0.86em;
+  background: #f3e2cc;
+  padding: 12px;
+  border-radius: 10px;
+  max-height: 155px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-weight: 500;
+}
+.rule {
+  border-bottom: 1px solid #efdac0;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.rule span {
+  flex: 1;
+  min-width: 0;
+}
+.rule small {
+  display: block;
+  letter-spacing: 0.02em;
+  margin: 0;
+  font-size: 0.79em;
+  color: #735c47;
+  word-break: break-all;
+}
+.rule > b {
+  color: #1228be;
+  min-width: 2em;
+  text-align: right;
+}
+.drawer input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #1230c9;
+  margin: 0 8px 0 0;
+  vertical-align: middle;
+}
+.naming {
+  font-weight: 700;
+  display: block;
+}
+.naming span {
+  margin: 6px 0 12px;
+  border: 1px solid #ae8564;
+  box-shadow: inset 0 2px 5px #90491c20;
+  border-radius: 11px;
+  background: white;
+  padding: 5px 12px;
+}
+.naming input {
+  flex: 1;
+  font: inherit;
+  color: inherit;
+  padding: 6px 0;
+  min-width: 0;
+  background: none;
+  border: none;
+  font-size: 16px;
+}
+.naming b {
+  color: #573625;
+}
+.sheet .caution {
+  display: block;
+  background: #ffdfb3;
+  padding: 12px;
+  border-radius: 12px;
+  color: #7e2909;
+}
+.sheet .verified {
+  color: #00673a;
+  font-weight: 700;
+}
+.missing-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.missing-list button {
+  display: grid;
+  border-radius: 10px;
+  background: #f5e1c7;
+  color: #2438a8;
+  font-size: 0.75em;
+  padding: 5px;
+}
+.missing-list button b {
+  font-size: 1.7em;
+}
+.missing-list button:disabled {
+  color: #755741;
+}
+.samples {
+  display: grid;
+  gap: 12px;
+}
+.samples section {
+  min-width: 0;
+  padding: 12px;
+  border-radius: 13px;
+  background: #fffbf5;
+  border: 1px solid #dcbc96;
+}
+.samples h3 {
+  font-size: 0.85em;
+  color: #73442a;
+  margin-bottom: 6px;
+}
+.preview-text {
+  font-size: clamp(24px, 4vw, 36px);
+  font-weight: 400;
+  font-synthesis: none;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  max-height: 9em;
+  overflow: auto;
+}
+.preview-text mark {
+  color: #6c2300;
+  background: #ffd384;
+  font-family: sans-serif;
+}
+.sheet .filename {
+  font-weight: 700;
+}
+@media (max-width: 540px) {
+  .drawer {
+    font-size: 14px;
+    width: 96vw;
+    padding: 6px;
+    border-radius: 24px;
+  }
+  .drawer h2 {
+    font-size: 1.15rem;
+  }
+  .drawer-head,
+  .drawer-bottom,
+  .sheet {
+    padding: 12px 14px;
+  }
+  .tabs button {
+    font-size: 0.88em;
+  }
+  .action,
+  .sheet a.action {
+    padding: 6px 9px;
+    gap: 5px;
+  }
+  .drawer h3 {
+    font-size: 1em;
+  }
+  .rule small {
+    font-size: 0.86em;
+  }
+  .sheet hr {
+    margin: 15px 0;
+  }
+  .line {
+    flex-wrap: wrap;
+  }
+}
+
+#fontName {
+  display: flex;
+}
+#fontName b {
+  font-weight: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#laundry #latch.ready {
+  font-size: calc(22 * var(--s));
+  letter-spacing: 0.06em;
+}
+.sheet a.action.primary {
+  background: linear-gradient(#3059ff, #081fb2);
+  border-color: #061385;
+  color: white;
+}
+@media (max-width: 589px) and (min-aspect-ratio: 1/2) {
+  html #laundry {
+    width: min(100%, max(284px, 50svh));
+    justify-self: center;
+  }
+}
+@media (min-width: 590px) and (min-aspect-ratio: 8/5) {
+  html #laundry {
+    width: min(100%, max(590px, 159.87svh));
+    justify-self: center;
+  }
+}
+@container (width < 590px) {
+  #laundry #edit {
+    line-height: 1.045;
+    top: 21%;
+    height: 60%;
+  }
+  #laundry .plate:has(small) {
+    --x: 46;
+    --w: 247;
+  }
+  #laundry .plate:has(small) #count {
+    font-size: calc(16 * var(--u));
+  }
+  #laundry .plate small {
+    font-size: calc(15 * var(--u));
+  }
+}

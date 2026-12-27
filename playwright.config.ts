@@ -11,14 +11,17 @@ export default defineConfig({
   use: {
     baseURL: deployedBaseURL ?? "http://localhost:3000",
     trace: "retain-on-failure",
+    launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE },
     screenshot: "only-on-failure",
   },
-  webServer: deployedBaseURL ? undefined : {
-    command: "npm run dev",
-    url: "http://localhost:3000",
-    reuseExistingServer: true,
-    timeout: 120_000,
-  },
+  webServer: deployedBaseURL
+    ? undefined
+    : {
+        command: "npm run dev",
+        url: "http://localhost:3000",
+        reuseExistingServer: true,
+        timeout: 120_000,
+      },
   projects: [
     {
       name: "chromium",

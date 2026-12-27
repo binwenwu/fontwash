@@ -19,7 +19,8 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@woff2-driver": ["./node_modules/fonteditor-core/woff2/woff2.js"]
     }
   },
   "include": [
