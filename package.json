@@ -10,13 +10,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit --incremental false",
     "test:e2e": "playwright test",
     "verify": "npm run lint && npm run build && npm run test:e2e && npm audit --omit=dev"
   },
   "dependencies": {
-    "@gsap/react": "^2.1.2",
     "fonteditor-core": "^2.6.3",
-    "gsap": "^3.15.0",
     "lucide-react": "^1.16.0",
     "next": "16.3.6",
     "pako": "^2.1.0",

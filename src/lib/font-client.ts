@@ -39,7 +39,7 @@ function work(job: Job, signal: AbortSignal, report: (stage: Stage) => void) {
 let serial = 0;
 async function load(buffer: ArrayBuffer, info: Info, signal: AbortSignal, code: string): Promise<Loaded> {
   signal.throwIfAborted();
-  const face = new FontFace("Laundry" + ++serial, buffer, { weight: info.weight });
+  const face = new FontFace("FontWash" + ++serial, buffer, { weight: info.weight });
   try {
     await face.load();
   } catch {
@@ -98,23 +98,38 @@ async function compare(source: Loaded, output: Loaded, chars: string[], text: st
       a = ink(source, c),
       b = ink(output, c);
     if (a.pixels && !b.pixels) throw new Error("lost");
-    if (Math.abs(a.width - b.width) > 0.12 || Math.abs(a.pixels - b.pixels) > Math.max(480, a.pixels * 0.06))
+    if (
+      Math.abs(a.width - b.width) > 0.12 ||
+      Math.abs(a.pixels - b.pixels) > Math.max(480, a.pixels * 0.06)
+    )
       throw new Error("layout");
     if (a.pixels && !/\s/u.test(c)) anyInk = true;
   }
   if (!anyInk) throw new Error("noInk");
   // 再查完整的文字序列，发现连字、字偶距等单字符校验看不到的变化。
   const kept = new Set(chars);
-  const runs = Array.from(text, (c) => (kept.has(c) ? c : "\n"))
-    .join("")
-    .split(/\n+/);
-  for (const run of runs) {
-    if (run.length < 2) continue;
-    ctx.font = "64px " + source.face.family;
-    const expected = ctx.measureText(run).width;
-    ctx.font = "64px " + output.face.family;
-    if (Math.abs(ctx.measureText(run).width - expected) > 0.25) throw new Error("layout");
+  // 限制每批的字数，避免大文件创建数百万个临时字符串，批次之间允许取消。
+  let run = "",
+    processed = 0;
+  function check() {
+    if (run.length > 1) {
+      ctx!.font = "64px " + source.face.family;
+      const expected = ctx!.measureText(run).width;
+      ctx!.font = "64px " + output.face.family;
+      if (Math.abs(ctx!.measureText(run).width - expected) > 0.25) throw new Error("layout");
+    }
+    run = "";
   }
+  for (const c of text) {
+    if (!kept.has(c)) check();
+    else run += c;
+    if (run.length >= 4096) check();
+    if (++processed % 32768 === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      signal.throwIfAborted();
+    }
+  }
+  check();
 }
 export async function exportFont(
   source: Source,

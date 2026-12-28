@@ -3,7 +3,7 @@ import { openFont, exportFont, release, type Product, type Source } from "@/lib/
 import {
   cleanStem,
   outputName,
-  sample,
+  sample as classic,
   sampleName,
   selection,
   type Stage,
@@ -11,6 +11,8 @@ import {
   type Rule,
 } from "@/lib/font-model";
 
+export const sample = "见字如面\nDear June,";
+export const spools = ["/fonts/June.ttf", "/seaside/Harbor.woff2", `/fonts/${sampleName}`];
 type Task = { controller: AbortController; timer: number; kind: "inspect" | "export" };
 function stop(job: Task | null) {
   if (job) {
@@ -19,7 +21,7 @@ function stop(job: Task | null) {
   }
 }
 
-export function useLaundry() {
+export function useFontJob() {
   const [source, setSource] = useState<Source | null>(null);
   const [result, setResult] = useState<Product | null>(null);
   const [text, setText] = useState(sample);
@@ -29,10 +31,12 @@ export function useLaundry() {
   const [stage, setStage] = useState<Stage | null>("inspect");
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
+  const [elapsed, setElapsed] = useState(0);
+  const [ribbon, setRibbon] = useState(1);
   const active = useRef<Task | null>(null);
   const current = useRef<{ src?: Source; out?: Product }>({});
   const untouched = useRef(true);
-  const demoPrefix = useRef(false);
+  const demoPrefix = useRef("");
   const picked = useMemo(() => selection(text, rules), [text, rules]);
   const { kept, missing } = useMemo(() => {
     const kept: string[] = [],
@@ -78,7 +82,7 @@ export function useLaundry() {
     }
     return { signal, report };
   }
-  async function choose(file?: File) {
+  async function choose(file?: File, spool = 1, greeting = sample) {
     const { signal, report } = begin("inspect");
     release(current.current.src);
     current.current.src = undefined;
@@ -86,9 +90,10 @@ export function useLaundry() {
     try {
       const demo = !file;
       if (!file) {
-        const response = await fetch("/fonts/" + sampleName, { signal });
+        const path = spools[spool];
+        const response = await fetch(path, { signal });
         if (!response.ok) throw new Error("badFont");
-        file = new File([await response.blob()], sampleName);
+        file = new File([await response.blob()], path.split("/").at(-1)!);
       }
       const loaded = await openFont(file, demo, signal, report);
       if (signal.aborted) {
@@ -97,10 +102,12 @@ export function useLaundry() {
       }
       current.current.src = loaded;
       setSource(loaded);
-      if (untouched.current) setText(demo ? sample : "");
+      setRibbon(demo ? spool : -1);
+      if (untouched.current) setText(demo ? greeting : "");
       if (!demo && demoPrefix.current) {
-        setText((value) => value.slice(sample.length + 1));
-        demoPrefix.current = false;
+        const prefix = demoPrefix.current;
+        setText((value) => (value.startsWith(prefix) ? value.slice(prefix.length) : value));
+        demoPrefix.current = "";
       }
       setName(cleanStem(file.name) + "-subset");
     } catch (e) {
@@ -126,7 +133,7 @@ export function useLaundry() {
   }, []);
 
   function edit(value: string) {
-    demoPrefix.current = false;
+    demoPrefix.current = "";
     untouched.current = false;
     invalidate();
     setText(value);
@@ -134,7 +141,7 @@ export function useLaundry() {
   function importText(value: string, merge: boolean) {
     // 合并保留用户明确选择的原文。未编辑过的内置试用句不应混入后续用户字体。
     if (merge && text) {
-      const keepDemo = demoPrefix.current || (untouched.current && text === sample);
+      const keepDemo = demoPrefix.current || (untouched.current ? text + "\n" : "");
       edit(text + "\n" + value);
       demoPrefix.current = keepDemo;
     } else edit(value);
@@ -153,12 +160,14 @@ export function useLaundry() {
       return false;
     const { signal, report } = begin("export");
     try {
+      const start = performance.now();
       const product = await exportFont(source, format, kept, text, signal, report);
       if (signal.aborted) {
         release(product);
         return false;
       }
       current.current.out = product;
+      setElapsed(performance.now() - start);
       setResult(product);
       return true;
     } catch (e) {
@@ -168,8 +177,24 @@ export function useLaundry() {
       if (!signal.aborted) cancel();
     }
   }
+  function reset(original = false) {
+    cancel();
+    untouched.current = true;
+    demoPrefix.current = "";
+    setRules([]);
+    setFormat("woff2");
+    setText(original ? classic : sample);
+    return choose(undefined, original ? 2 : 1, original ? classic : sample);
+  }
+  function rejectFiles() {
+    cancel();
+    invalidate();
+  }
   return {
-    rejectFiles: invalidate,
+    rejectFiles,
+    elapsed,
+    ribbon,
+    reset,
     text,
     source,
     result,
@@ -195,4 +220,4 @@ export function useLaundry() {
     incompatible,
   };
 }
-export type Laundry = ReturnType<typeof useLaundry>;
+export type FontJob = ReturnType<typeof useFontJob>;

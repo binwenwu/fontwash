@@ -11,11 +11,17 @@ import {
   extractText,
   type Translate,
 } from "@/lib/font-model";
-import type { Laundry } from "./use-laundry";
-import { savings } from "./controls";
+import type { FontJob } from "./use-font-job";
+export function savings(before: number, after: number, t: Translate) {
+  if (before === after) return t("大小相同", "Same size");
+  const diff = Math.abs(before - after);
+  const rate = (diff * 100) / before;
+  const value = rate < 0.05 ? "<0.1" : rate > 99.95 && rate < 100 ? ">99.9" : Number(rate.toFixed(1));
+  return (after < before ? t("节省 ", "Saved ") : t("增大 ", "Larger ")) + value + "%";
+}
 
 export type Tab = "rules" | "check" | "compare";
-type Pane = { app: Laundry; t: Translate };
+type Pane = { app: FontJob; t: Translate };
 type Import = { text: string; name: string };
 type Parameters = Pane & {
   tab: Tab;
@@ -23,8 +29,9 @@ type Parameters = Pane & {
   close: () => void;
   locate: (char: string) => void;
   pick: () => void;
-  confirm: () => void;
+  confirm: (partial?: boolean) => void;
   dropped?: File;
+  consumed: () => void;
 };
 
 function Clipboard({ text, label, t }: { text: string; label: string; t: Translate }) {
@@ -62,7 +69,7 @@ function Clipboard({ text, label, t }: { text: string; label: string; t: Transla
     </>
   );
 }
-function RulePanel({ app, t, dropped, close }: Parameters) {
+function RulePanel({ app, t, dropped, consumed, close, pick, confirm }: Parameters) {
   const [file, setFile] = useState<Import>();
   const [message, setMessage] = useState("");
   const counter = useRef(0);
@@ -85,6 +92,7 @@ function RulePanel({ app, t, dropped, close }: Parameters) {
   function apply(merge: boolean) {
     if (file) {
       app.importText(file.text, merge);
+      consumed();
       setFile(undefined);
       setMessage(merge ? "merged" : "replaced");
     }
@@ -92,7 +100,7 @@ function RulePanel({ app, t, dropped, close }: Parameters) {
   return (
     <>
       <div className="line">
-        <h3>{t("导入文案", "Import text")}</h3>
+        <h3>{t("信笺全文", "Full letter")}</h3>
         <input
           ref={input}
           hidden
@@ -110,6 +118,20 @@ function RulePanel({ app, t, dropped, close }: Parameters) {
           TXT / JSON
         </button>
       </div>
+      <textarea
+        className="letter-text"
+        aria-label={t("信笺全文", "Full letter")}
+        value={app.text}
+        onChange={(e) => app.edit(e.target.value)}
+        style={{ fontFamily: app.source?.face.family }}
+        spellCheck={false}
+        onKeyDown={(e) => {
+          if (!e.nativeEvent.isComposing && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
+            e.preventDefault();
+            confirm();
+          }
+        }}
+      />
       <p>
         {t(
           "使用 UTF-8。嵌套 JSON 只取字符串值，按行排列。",
@@ -119,9 +141,9 @@ function RulePanel({ app, t, dropped, close }: Parameters) {
       {message && (
         <p role="status">
           {message === "merged"
-            ? t("已追加到纸卷", "Text appended")
+            ? t("已追加到信笺", "Text appended")
             : message === "replaced"
-              ? t("已替换纸卷文案", "Text replaced")
+              ? t("已替换信笺文案", "Text replaced")
               : explain(t, message)}
         </p>
       )}
@@ -142,6 +164,19 @@ function RulePanel({ app, t, dropped, close }: Parameters) {
           </div>
         </section>
       )}
+      <div className="line">
+        <div className="file-detail">
+          {app.source
+            ? (app.source.sample ? t("示例 · ", "Sample · ") : "") +
+              app.source.name +
+              " · " +
+              formatBytes(app.source.buffer.byteLength)
+            : t("尚未选择字体", "No font selected")}
+        </div>
+        <button className="action" onClick={pick}>
+          {t("换字体", "Font")}
+        </button>
+      </div>
       <hr />
       <div className="line">
         <h3>{t("额外保留", "Also keep")}</h3>
@@ -172,15 +207,26 @@ function RulePanel({ app, t, dropped, close }: Parameters) {
       ))}
       <hr />
       <Naming app={app} t={t} />
-      <button
-        className="linklike"
-        onClick={() => {
-          close();
-          void app.choose();
-        }}
-      >
-        {t("重新装入示例字体", "Reload sample font")}
-      </button>
+      <div className="line">
+        <button
+          className="linklike"
+          onClick={() => {
+            close();
+            void app.reset(true);
+          }}
+        >
+          {t("试用经典文案和黑体", "Classic sample")}
+        </button>
+        <button
+          className="linklike"
+          onClick={() => {
+            close();
+            void app.choose();
+          }}
+        >
+          {t("重新装入示例字体", "Reload sample font")}
+        </button>
+      </div>
     </>
   );
 }
@@ -239,8 +285,10 @@ function CheckPanel({ app, t, locate, pick, confirm }: Parameters) {
       {!missing.length ? (
         <p>
           {picked.chars.length
-            ? t("原字体包含全部所选字符。", "The source covers every selected character.")
-            : t("在纸卷输入文字，或开启保留规则。", "Type on the roll or enable a character rule.")}
+            ? app.canRun
+              ? t("原字体包含全部所选字符。", "The source covers every selected character.")
+              : explain(t, "noInk")
+            : t("在信笺输入文字，或开启保留规则。", "Type on the letter or enable a character rule.")}
         </p>
       ) : (
         <>
@@ -248,7 +296,7 @@ function CheckPanel({ app, t, locate, pick, confirm }: Parameters) {
             {t("原字体缺少 ", "Missing from source ")}
             {missing.length}
             {t(
-              " 个字符。纸卷中的系统补字不会写入文件。",
+              " 个字符。信笺中的系统补字不会写入文件。",
               " characters. Fallback on the paper is not exported.",
             )}
           </p>
@@ -297,7 +345,7 @@ function CheckPanel({ app, t, locate, pick, confirm }: Parameters) {
       ) : (
         app.canRun &&
         !app.incompatible && (
-          <button className="action primary confirm" disabled={app.running} onClick={confirm}>
+          <button className="action primary confirm" disabled={app.running} onClick={() => confirm(true)}>
             {missing.length
               ? t(
                   "仅导出已覆盖的 " + kept.length + " 个字符",
@@ -312,10 +360,15 @@ function CheckPanel({ app, t, locate, pick, confirm }: Parameters) {
   );
 }
 
-function Comparison({ app, t }: Pane) {
+function Comparison({ app, t, pick }: Parameters) {
   const [fallback, setFallback] = useState(false);
   const { source, result, missing, filename, format } = app;
-  if (!source) return null;
+  if (!source)
+    return (
+      <button className="action primary" onClick={pick}>
+        {t("选择本机字体", "Choose local font")}
+      </button>
+    );
   const absent = new Set(missing);
   // 交替出现缺字时每段都会创建标记。限制示例长度，避免大文案创建海量 DOM 节点。
   const full = app.text.trim() ? app.text : app.picked.chars.join("");
@@ -344,6 +397,11 @@ function Comparison({ app, t }: Pane) {
             </h3>
             <strong>{savings(source.buffer.byteLength, result.buffer.byteLength, t)}</strong>
           </div>
+          <p className="timing">
+            {source.buffer.byteLength.toLocaleString("en-US")} B →{" "}
+            {result.buffer.byteLength.toLocaleString("en-US")} B ·{" "}
+            {t("处理和校验", "Processing and checks")} {Math.max(1, Math.round(app.elapsed))} ms
+          </p>
           <p className="verified">
             <ShieldCheck />
             {t("已核验", "Verified")} {app.kept.length} / {app.kept.length} · {result.info.glyphs}{" "}
@@ -420,15 +478,18 @@ export function Drawer(props: Parameters) {
     <dialog
       ref={ref}
       className="drawer"
-      aria-label={t("洗涤设置", "Laundry settings")}
-      onCancel={close}
+      aria-label={t("信件夹", "Letter file")}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
       onClick={(e) => {
         if (e.target === ref.current) close();
       }}
     >
       <div className="inside">
         <div className="drawer-head">
-          <h2>{t("洗涤设置", "Laundry settings")}</h2>
+          <h2>{t("信件夹", "Letter file")}</h2>
           <button aria-label={t("关闭", "Close")} onClick={close}>
             <X />
           </button>
@@ -457,7 +518,12 @@ export function Drawer(props: Parameters) {
         </div>
         <div className="drawer-bottom">
           <small>{t("字体和文字仅在本机处理", "Files and text stay on this device")}</small>
-          <button onClick={close}>{t("返回洗衣机", "Back")}</button>
+          <button onClick={close}>{t("返回邮局", "Back")}</button>
+          {tab !== "check" && (
+            <button className="primary" onClick={() => props.confirm()}>
+              {props.app.running ? t("取消", "Cancel") : t("压缩", "Compress")}
+            </button>
+          )}
         </div>
       </div>
     </dialog>

@@ -4,3 +4,7 @@ playwright-report/
 test-results/
 coverage/
 *.log
+design/
+design-qa.md
+public/images/glyph-atmosphere.png
+public/favicon.svg

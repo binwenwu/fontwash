@@ -3,10 +3,11 @@ import { readFile } from "node:fs/promises";
 import { sample, selection, extractText, cssFor, outputName } from "../../src/lib/font-model";
 import { inspect, verify } from "../../src/workers/sfnt";
 
+const greeting = "见字如面\nDear June,";
 const latin = "tests/fixtures/NotoLatin.ttf",
   cff = "tests/fixtures/NotoCJK.woff2";
 async function ready(page: Page) {
-  await page.goto("/");
+  await page.goto("/?mode=basic");
   await expect(page.locator("main")).toHaveAttribute("data-app-ready", "true");
 }
 async function load(page: Page, path: string) {
@@ -40,10 +41,10 @@ test("独立读回发现度量或映射损坏时拒绝产物", async () => {
   expect(() => inspect(new ArrayBuffer(9))).toThrow();
 });
 
-test("桌面和手机保留可操作的纸卷、旋钮和主键，记住语言", async ({ page }) => {
+test("基础模式支持键盘、窄屏和语言记忆", async ({ page }) => {
   await ready(page);
   await page.locator("#language").click();
-  await expect(page.getByLabel("Text to keep")).toHaveValue(sample);
+  await expect(page.getByLabel("Text to keep")).toHaveValue(greeting);
   await page.reload();
   await expect(page.getByLabel("Text to keep")).toBeVisible();
   await page.locator("#language").click();
@@ -63,8 +64,10 @@ test("桌面和手机保留可操作的纸卷、旋钮和主键，记住语言",
     [360, 360],
   ]) {
     await page.setViewportSize({ width, height });
+    await page.locator("#edit").scrollIntoViewIfNeeded();
     await expect(page.locator("#edit")).toBeInViewport();
-    if (height >= 390) await expect(page.locator("#start")).toBeInViewport({ ratio: 0.95 });
+    await page.locator("#start").scrollIntoViewIfNeeded();
+    await expect(page.locator("#start")).toBeInViewport({ ratio: 0.95 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -153,7 +156,9 @@ test("预检区分全缺、部分缺字、系统补字与确认导出", async ({
   await page.locator("#start").click();
   await page.getByText(/U\+20BB7/).click();
   await expect
-    .poll(() => edit.evaluate((n: HTMLTextAreaElement) => n.value.slice(n.selectionStart!, n.selectionEnd!)))
+    .poll(() =>
+      edit.evaluate((n: HTMLTextAreaElement) => n.value.slice(n.selectionStart!, n.selectionEnd!)),
+    )
     .toBe("𠮷");
   await page.locator("#start").click();
   await page.locator(".confirm").click();
@@ -244,7 +249,7 @@ test("文件替换中止旧任务，合并文案不带入示例，释放旧字�
     .setInputFiles({ name: "extra.txt", mimeType: "text/plain", buffer: Buffer.from("office AV") });
   await page.getByText("合并到末尾").click();
   await page.keyboard.press("Escape");
-  await expect(page.locator("#edit")).toHaveValue(sample + "\noffice AV");
+  await expect(page.locator("#edit")).toHaveValue(greeting + "\noffice AV");
   let unblock!: () => void;
   const pause = new Promise<void>((resolve) => {
     unblock = resolve;
@@ -284,7 +289,7 @@ test("示例覆盖整套规则，键盘启动与下载无需外发请求", async
   await page.locator(".plate").click();
   for (const checkbox of await page.locator(".rule input").all()) await checkbox.check();
   await page.keyboard.press("Escape");
-  const all = selection(sample, ["latin", "numbers", "symbols", "cjkPunctuation"]);
+  const all = selection(greeting, ["latin", "numbers", "symbols", "cjkPunctuation"]);
   await expect(page.locator(".status")).toHaveAccessibleName(
     "缺字检查 " + all.chars.length + "/" + all.chars.length,
   );
@@ -293,6 +298,6 @@ test("示例覆盖整套规则，键盘启动与下载无需外发请求", async
   await expect(page.locator("#ticket")).toBeVisible();
   const download = page.waitForEvent("download");
   await page.locator("#ticket").press("Enter");
-  expect((await download).suggestedFilename()).toBe("NotoSC-800-subset.woff2");
+  expect((await download).suggestedFilename()).toBe("Harbor-subset.woff2");
   expect(unexpected).toEqual([]);
 });

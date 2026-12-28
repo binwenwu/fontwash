@@ -90,7 +90,7 @@ export function outputName(stem: string, format: Format) {
 }
 export function cssFor(filename: string, format: Format, weight: string) {
   return (
-    '@font-face {\n  font-family: "Laundry";\n  src: url("./' +
+    '@font-face {\n  font-family: "Font Wash";\n  src: url("./' +
     encodeURIComponent(filename) +
     '") format("' +
     (format === "ttf" ? "truetype" : format) +

@@ -8,28 +8,14 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
+const title = "Font Wash · 海边邮局";
+const description = "在海边邮局写信，按文案在本机精简字体。检查缺字、对照字形并下载 WOFF2、WOFF 或 TTF。";
 export const metadata: Metadata = {
-  title: "Font Compressor",
-  description:
-    "A browser-first font subsetter that keeps only the glyphs you need.",
-  applicationName: "Font Compressor",
-  keywords: [
-    "font compressor",
-    "font subsetter",
-    "web font",
-    "WOFF2",
-    "字体压缩",
-    "字体子集化",
-  ],
-  openGraph: {
-    title: "Font Compressor",
-    description:
-      "Paste text, choose a font, and download a smaller browser-ready subset.",
-    type: "website",
-  },
-  icons: {
-    icon: [{ url: "/favicon.svg", type: "image/svg+xml" }],
-  },
+  title,
+  description,
+  applicationName: "Font Wash",
+  openGraph: { title, description, type: "website" },
+  icons: { icon: [{ url: "/harbor.svg", type: "image/svg+xml" }] },
 };
 
 export default function RootLayout({

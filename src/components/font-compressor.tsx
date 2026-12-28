@@ -1,484 +1,593 @@
 "use client";
-import { useEffect, useRef, useState, type DragEvent, type ChangeEvent } from "react";
-import { ChevronRight, LockKeyhole, Pencil, Settings2, X, FileInput } from "lucide-react";
-import { sample, explain, formatBytes, type Translate, type Lang, type Stage } from "@/lib/font-model";
-import { useLaundry } from "./laundry/use-laundry";
-import { mountDrum } from "./laundry/drum";
-import { createSounds } from "./laundry/sound";
-import { Brand, Speaker, Bolts, Eject, Shell, Sock } from "./laundry/hardware";
-import { Dial, Receipt } from "./laundry/controls";
-import { Drawer, type Tab } from "./laundry/drawer";
-import "./laundry/laundry.css";
+import { useEffect, useState, useRef, useEffectEvent, type DragEvent } from "react";
+import {
+  Mail,
+  ArrowLeft,
+  Volume2,
+  VolumeX,
+  RotateCcw,
+  BookOpen,
+  ShieldCheck,
+  FileInput,
+  X,
+  Accessibility,
+} from "lucide-react";
+import { cssFor, explain, formatBytes, type Translate, type Stage } from "@/lib/font-model";
+import { useFontJob } from "./post/use-font-job";
+import { useDesk } from "./post/use-desk";
+import { Controls } from "./post/controls";
+import { Drawer, type Tab } from "./post/drawer";
 
-const stageNames: Record<Stage, [string, string]> = {
-  inspect: ["读字体", "Reading"],
-  subset: ["选字形", "Subset"],
-  pack: ["编码中", "Packing"],
-  verify: ["读回中", "Checking"],
-  render: ["验字形", "Testing"],
+const stages: Record<Stage, [string, string]> = {
+  inspect: ["读取字体", "Reading font"],
+  subset: ["提取字形", "Subsetting"],
+  pack: ["编码字体", "Encoding"],
+  verify: ["读回校验", "Verifying"],
+  render: ["对照字形", "Checking glyphs"],
 };
+const languageKey = "font-compressor-language";
+
 export function FontCompressor() {
-  const app = useLaundry();
-  const { source, result, stage, missing, kept, running, format, text, canRun, incompatible } = app;
-  const [lang, setLang] = useState<Lang>("zh");
-  const t: Translate = (zh, en) => (lang === "zh" ? zh : en);
-  const [muted, setMuted] = useState(false);
-  const [panel, setPanel] = useState<Tab>();
-  const [dragging, setDragging] = useState(false);
-  const [dropped, setDropped] = useState<File>();
-  const [fileError, setFileError] = useState("");
-  const [speech, setSpeech] = useState("");
-  const [sounds] = useState(createSounds);
-  const el = useRef<HTMLTextAreaElement>(null);
-  const file = useRef<HTMLInputElement>(null);
-  const glass = useRef<HTMLCanvasElement>(null);
-  const duck = useRef<HTMLButtonElement>(null);
-  const cloth = useRef<HTMLCanvasElement>(null);
-  const scene = useRef<ReturnType<typeof mountDrum>>(null);
-  const timer = useRef<number>(undefined);
-  const family = source?.face.family ?? "sans-serif";
-  const [dismissed, setDismissed] = useState("");
-  const problem = fileError || app.error || (incompatible ? "cff" : "");
-  useEffect(() => {
-    const drum = mountDrum(glass.current!, duck.current!, cloth.current!);
-    scene.current = drum;
-    return () => {
-      drum.dispose();
-      sounds.dispose();
-      clearTimeout(timer.current);
-    };
-  }, [sounds]);
-  useEffect(() => {
-    if (text === sample && missing.length === 0) scene.current?.letters(Array.from(new Set(text)), family);
-    else scene.current?.letters(kept, family);
-  }, [family, kept, missing.length, text]);
-  useEffect(() => {
-    scene.current?.run(running);
-  }, [running]);
-  useEffect(() => {
-    const area = el.current!;
-    function fit() {
-      const w = area.clientWidth;
-      if (!w) return;
-      let size = w * 0.141;
-      const min = Math.min(size, Math.max(16, size * 0.32));
-      if (area.value.length > 1300) size = min;
-      area.style.fontSize = size + "px";
-      while (size > min && area.scrollHeight > area.clientHeight + 2) {
-        size = Math.max(min, size * 0.94);
-        area.style.fontSize = size + "px";
-      }
-    }
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(area);
-    return () => observer.disconnect();
-  }, [text, family]);
+  const app = useFontJob();
+  const {
+    source,
+    result,
+    text,
+    kept,
+    missing,
+    picked,
+    running,
+    stage,
+    format,
+    filename,
+    incompatible,
+    canRun,
+  } = app;
+  const [en, setEn] = useState(false),
+    [muted, setMuted] = useState(false),
+    [near, setNear] = useState(false);
+  const [panel, setPanel] = useState<Tab>(),
+    [drop, setDrop] = useState<File>(),
+    [drag, setDrag] = useState(false);
+  const [issue, setIssue] = useState(""),
+    [notice, say] = useState(""),
+    [dismiss, setDismiss] = useState("");
+  const view = useRef<HTMLButtonElement>(null),
+    file = useRef<HTMLInputElement>(null),
+    shift = useRef(false),
+    compose = useRef(false),
+    anchor = useRef(0),
+    timer = useRef<number>(undefined);
+  const t: Translate = (zh, eng) => (en ? eng : zh);
+  const problem = issue || app.error || (incompatible ? "cff" : "");
+  function notify(message: string) {
+    if (en && /渲染|画质/.test(message))
+      message = "Reduced detail. Enable hardware acceleration for smoother motion.";
+    window.clearTimeout(timer.current);
+    say(message);
+    timer.current = window.setTimeout(() => say(""), 3500);
+  }
+  const { canvas, paper, engine, basic, reason, toggle, paint, audio } = useDesk(app, action, notify, en);
   useEffect(() => {
     try {
-      if (localStorage.getItem("font-compressor-language") === "en") queueMicrotask(() => setLang("en"));
+      if (localStorage.getItem(languageKey) === "en") queueMicrotask(() => setEn(true));
     } catch {}
+    return () => clearTimeout(timer.current);
   }, []);
   useEffect(() => {
-    document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
-  }, [lang]);
+    document.documentElement.lang = en ? "en" : "zh-CN";
+  }, [en]);
   useEffect(() => {
-    if (!running) return;
-    function esc(e: KeyboardEvent) {
-      if (e.key === "Escape" && !panel) app.cancel();
-    }
-    document.addEventListener("keydown", esc);
-    return () => document.removeEventListener("keydown", esc);
-  }, [running, panel, app]);
-  function say(message: string) {
-    setSpeech(message);
-    clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setSpeech(""), 1660);
-  }
+    engine?.enter(near);
+  }, [near, engine]);
   function close() {
     setPanel(undefined);
-    setDropped(undefined);
+    setDrop(undefined);
+  }
+  function tab(which: Tab) {
+    paper.current?.blur();
+    notify("");
+    setPanel(which);
   }
   function pick() {
     close();
+    paper.current?.blur();
     file.current?.click();
   }
-  function changeFont(f: File) {
+  function clear() {
+    setIssue("");
+    setDismiss("");
+    notify("");
+  }
+  function load(f?: File, spool = 1) {
+    clear();
     close();
-    sounds.clunk();
-    setDismissed("");
-    setFileError("");
-    void app.choose(f);
+    paper.current?.blur();
+    setNear(true);
+    shift.current = false;
+    audio.play("type");
+    void app.choose(f, spool);
   }
-  function choose(e: ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    e.target.value = "";
-    if (f) changeFont(f);
-  }
-  function drop(e: DragEvent) {
+  function receive(e: DragEvent) {
     e.preventDefault();
-    setDragging(false);
-    if (e.dataTransfer.files.length !== 1) {
+    setDrag(false);
+    clear();
+    const files = e.dataTransfer.files;
+    if (files.length !== 1) {
       app.rejectFiles();
-      setFileError("many");
-      setDismissed("");
+      setIssue("many");
       return;
     }
-    const f = e.dataTransfer.files[0];
-    if (/\.(txt|json)$/i.test(f.name)) {
-      setDropped(f);
-      setPanel("rules");
-      return;
-    }
-    changeFont(f);
+    const f = files[0];
+    if (/\.(json|txt)$/i.test(f.name)) {
+      setDrop(f);
+      tab("rules");
+    } else load(f);
   }
-  async function go(confirm = false) {
-    if (running) {
-      app.cancel();
-      sounds.clunk();
+  function cancel() {
+    app.cancel();
+    notify(t("已取消，可重新压缩", "Cancelled. Try again when ready."));
+  }
+  async function go(allow = false) {
+    clear();
+    if (stage) {
+      cancel();
       return;
     }
     if (!source) {
       pick();
       return;
     }
-    if (incompatible) {
-      setPanel("check");
-      return;
-    }
-    if (!canRun || (!confirm && missing.length && !result)) {
-      setPanel("check");
+    if (incompatible || !canRun || (missing.length && !allow && !result)) {
+      tab("check");
       return;
     }
     close();
-    setDismissed("");
-    setFileError("");
-    sounds.clunk();
-    if (await app.run(confirm || !!result)) sounds.chime();
+    paper.current?.blur();
+    setNear(true);
+    engine?.press("compress");
+    audio.play("type");
+    if (await app.run(allow || !!result)) audio.play("print");
   }
-  function locate(c: string) {
+  function locate(char: string) {
     close();
+    setNear(true);
     requestAnimationFrame(() => {
-      const area = el.current!,
-        pos = area.value.indexOf(c);
-      if (pos >= 0) {
-        area.focus();
-        area.setSelectionRange(pos, pos + c.length);
-        area.blur();
-        area.focus();
-      }
+      const el = paper.current!;
+      const i = el.value.indexOf(char);
+      if (i < 0) return;
+      el.focus({ preventScroll: !basic });
+      el.setSelectionRange(i, i + char.length);
+      paint();
     });
   }
-  const caption = stage
-    ? t(...stageNames[stage])
-    : !source
-      ? t("选字体", "Choose")
-      : incompatible
-        ? t("换格式", "Format")
-        : missing.length && !result
-          ? t("查缺字", "Check")
-          : result
-            ? t("再洗一次", "Again")
-            : t("开始压缩", "Start");
-  const count = app.picked.chars.length;
-  const activeRules = { latin: "Aa", numbers: "09", symbols: "#", cjkPunctuation: "。" };
-  const note = app.rules.map((k) => activeRules[k]).join(" ");
-  const status = missing.length
-    ? t("缺 " + missing.length + " 字", missing.length + " missing")
-    : result
-      ? t("已核验", "Verified")
-      : t("本机处理", "On device");
+  function edit(str: string) {
+    setIssue("");
+    notify("");
+    app.edit(str);
+  }
+  function action(id: string, pos?: number) {
+    const el = paper.current!;
+    if (id === "enter") {
+      setNear(true);
+      return;
+    }
+    if (id === "rules" || id === "check" || id === "compare") {
+      tab(id);
+      return;
+    }
+    if (id === "blur") {
+      el.blur();
+      return;
+    }
+    if (id === "edit") {
+      notify("");
+      setNear(true);
+      el.focus({ preventScroll: !basic });
+      anchor.current = pos ?? el.selectionStart;
+      if (pos !== undefined) el.setSelectionRange(pos, pos);
+      paint();
+      return;
+    }
+    if (id === "range" && pos !== undefined) {
+      const a = anchor.current;
+      el.setSelectionRange(Math.min(pos, a), Math.max(pos, a), pos < a ? "backward" : "forward");
+      paint();
+      return;
+    }
+    if (id === "file") {
+      pick();
+      return;
+    }
+    if (id === "pair") {
+      engine?.press("pair");
+      audio.play("print");
+      notify(t("两封信，结伴出发！", "Two letters, one journey!"));
+      return;
+    }
+    if (id === "duck") {
+      audio.play(id);
+      engine?.press(id);
+      notify(t("嘎嘎！", "Quack!"));
+      return;
+    }
+    if (id === "compress") {
+      void go();
+      return;
+    }
+    if (["song", "latin", "bold"].includes(id)) {
+      load(undefined, ["latin", "song", "bold"].indexOf(id));
+      return;
+    }
+    if (id === "woff2" || id === "woff" || id === "ttf") {
+      clear();
+      app.changeFormat(id);
+      audio.play("type");
+      return;
+    }
+    if (id === "ticket" && result) {
+      const link = document.createElement("a");
+      link.download = filename;
+      link.href = result.url;
+      link.click();
+      audio.play("ticket");
+      engine?.tear();
+      notify(t("已下载 ", "Downloaded ") + filename);
+      return;
+    }
+    if (id === "css" && result) {
+      const css = cssFor(filename, format, result.info.weight);
+      const fallback = () => tab("compare");
+      if (!navigator.clipboard) fallback();
+      else
+        void navigator.clipboard.writeText(css).then(() => notify(t("已复制 CSS", "CSS copied")), fallback);
+      return;
+    }
+    if (compose.current) return;
+    if (id === "Shift") {
+      shift.current = !shift.current;
+      notify(shift.current ? t("上档已开启", "Shift on") : t("上档已关闭", "Shift off"));
+      return;
+    }
+    if (id.length !== 1 && !["Backspace", "Enter"].includes(id)) return;
+    const end = el.selectionEnd;
+    let start = el.selectionStart;
+    if (id === "Backspace" && start === end && start > 0)
+      start -= Array.from(el.value.slice(Math.max(0, start - 2), start)).at(-1)?.length || 1;
+    const insert =
+      id === "Enter"
+        ? "\n"
+        : id === "Backspace"
+          ? ""
+          : shift.current
+            ? (engine?.symbols.get(id) ?? id)
+            : id.toLowerCase();
+    shift.current = false;
+    engine?.press(id);
+    audio.play("type");
+    el.setRangeText(insert, start, end, "end");
+    edit(el.value);
+  }
+  const key = useEffectEvent((e: KeyboardEvent) => {
+    if (e.isComposing || compose.current || panel || e.defaultPrevented) return;
+    const el = paper.current!;
+    if (e.key === "Escape") {
+      if (stage) cancel();
+      else if (document.activeElement === el) el.blur();
+      else setNear(false);
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault();
+      void go();
+      return;
+    }
+    if (basic) return;
+    if (e.target instanceof HTMLButtonElement && ["Enter", " "].includes(e.key)) return;
+    if (e.metaKey || e.altKey || e.ctrlKey) {
+      if (!e.altKey && ["v", "a"].includes(e.key.toLowerCase())) el.focus({ preventScroll: true });
+      return;
+    }
+    if (e.key.length === 1 || ["Backspace", "Enter", "Delete", "Shift"].includes(e.key)) {
+      if (e.key !== "Shift") el.focus({ preventScroll: true });
+      engine?.press(
+        e.code.startsWith("Key") ? e.code.slice(3) : e.code.startsWith("Digit") ? e.code.slice(5) : e.key,
+      );
+      audio.play("type");
+    }
+  });
+  useEffect(() => {
+    function handle(e: KeyboardEvent) {
+      key(e);
+    }
+    document.addEventListener("keydown", handle);
+    return () => document.removeEventListener("keydown", handle);
+  }, []);
+  function reset() {
+    clear();
+    paper.current?.blur();
+    shift.current = false;
+    compose.current = false;
+    void app.reset();
+  }
+  async function paste() {
+    const el = paper.current!,
+      previous = el.value;
+    try {
+      const str = await navigator.clipboard.readText();
+      if (str && el.isConnected && previous === el.value) {
+        el.setRangeText(str, el.selectionStart, el.selectionEnd, "end");
+        edit(el.value);
+      }
+    } catch {
+      notify(t("请使用系统粘贴", "Use system paste"));
+    }
+  }
+  const busy = !!stage;
+  const total = picked.chars.length;
+  const idle = !engine && !basic;
+  const help =
+    reason === "webgl"
+      ? t("WebGL 2 不可用，可直接在这里处理字体。", "WebGL 2 unavailable. Use the editor below.")
+      : reason
+        ? t("场景暂未载入，字体处理仍可用。", "Scene unavailable. Font processing is ready.")
+        : "";
   return (
     <main
-      id="laundry"
+      id="office"
+      lang={en ? "en" : "zh-CN"}
       data-testid="font-compressor"
-      data-app-ready={!!source}
-      data-busy={!!stage}
+      data-app-ready={!!source && !idle}
+      data-busy={busy}
       data-stage={stage ?? (result ? "done" : "idle")}
-      lang={lang === "zh" ? "zh-CN" : "en"}
+      data-view={near ? "desk" : "room"}
+      data-mode={basic ? "basic" : "scene"}
+      data-paused={!!panel}
+      data-format={format}
+      data-bytes={result?.buffer.byteLength}
+      data-ribbon={app.ribbon}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes("Files")) {
           e.preventDefault();
-          setDragging(true);
+          setDrag(true);
         }
       }}
       onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDrag(false);
       }}
-      onDrop={drop}
+      onDrop={receive}
     >
-      <div className={"machine" + (running ? " running" : "")}>
-        <h1 className="sr">Font Compressor · {t("字体洗衣店", "Font Laundry")}</h1>
-        <header>
-          <Brand />
-          <div className="p tools">
-            <button
-              id="sound"
-              aria-pressed={muted}
-              aria-label={muted ? t("开启声音", "Enable sound") : t("静音", "Mute")}
-              onClick={() => {
-                sounds.mute(!muted);
-                setMuted(!muted);
-              }}
-            >
-              <Speaker />
-            </button>
-            <i />
-            <button
-              id="language"
-              aria-label={t("EN", "中文")}
-              onClick={() => {
-                const next = lang === "zh" ? "en" : "zh";
-                setLang(next);
-                try {
-                  localStorage.setItem("font-compressor-language", next);
-                } catch {}
-              }}
-            >
-              {t("中文 / EN", "EN / 中文")}
-            </button>
-          </div>
-        </header>
-        <Shell />
-        <button
-          className="p handle-label"
-          aria-label={t("文案与规则", "Text and rules")}
-          onClick={() => setPanel("rules")}
-        >
-          <Settings2 />
-          {t("文案与规则", "Text & rules")}
-        </button>
-        <input
-          hidden
-          type="file"
-          id="font-file"
-          ref={file}
-          aria-label={t("本机字体文件", "Local font file")}
-          accept=".ttf,.otf,.woff,.woff2"
-          onChange={choose}
+      {!basic && (
+        <canvas
+          ref={canvas}
+          aria-label={t(
+            "点打字机走近，点纸编辑，拉右侧红杆压缩。",
+            "Go to the typewriter. Edit the letter and pull the red lever.",
+          )}
         />
-        <div className="p deck orange">
-          <i className="screw deck-screw desktop" />
-          <div id="bay">
-            <button
-              id="tape"
-              key={family}
-              onClick={pick}
-              title={
-                source ? source.name + " · " + source.buffer.byteLength + " B" : t("选择字体", "Choose font")
-              }
-            >
-              <span id="fontName">
-                {source ? (
-                  <>
-                    <b>{source.name.slice(0, source.name.lastIndexOf("."))}</b>
-                    {source.name.slice(source.name.lastIndexOf("."))}
-                  </>
-                ) : stage ? (
-                  t("读取中…", "Reading…")
-                ) : (
-                  t("放入字体", "Insert font")
-                )}
-              </span>
-              {source && (
-                <small>
-                  {source.sample ? t("示例 · ", "Sample · ") : ""}
-                  {formatBytes(source.buffer.byteLength)}
-                </small>
-              )}
-            </button>
-          </div>
-          <button id="eject" className="blue" onClick={pick}>
-            <Eject />
-            {t("换字体", "Font")}
-          </button>
-        </div>
-        <div className="p roll">
-          <div className="roller cream">
-            <b />
-          </div>
-          <div className="paper">
-            <textarea
-              id="edit"
-              ref={el}
-              aria-label={t("需要保留的文字", "Text to keep")}
-              value={text}
-              spellCheck={false}
-              autoCapitalize="off"
-              autoCorrect="off"
-              autoComplete="off"
-              placeholder={t("输入文字", "Type here")}
-              style={{ fontFamily: family + ", sans-serif" }}
-              onChange={(e) => app.edit(e.target.value)}
-              onKeyDown={(e) => {
-                if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void go();
-              }}
-            />
-            <button
-              id="pen"
-              aria-label={t("编辑文字", "Edit text")}
-              onClick={() => {
-                el.current?.focus();
-                el.current?.select();
-              }}
-            >
-              <Pencil />
-            </button>
-            <button
-              className="import-tab"
-              onClick={() => setPanel("rules")}
-              aria-label={t("导入 TXT 或 JSON", "Import TXT or JSON")}
-            >
-              <FileInput />
-              {t("导入", "Import")}
-            </button>
-          </div>
-        </div>
-        <div className="p door">
-          <div className="gasket">
-            <div className="glass">
-              <canvas className="full" id="drum" width="900" height="900" ref={glass} aria-hidden />
-              <button
-                id="duck"
-                ref={duck}
-                aria-label={t("逗逗小黄鸭", "Tap the duck")}
-                onClick={() => {
-                  sounds.quack();
-                  scene.current?.quack();
-                  say(t("嘎嘎！", "Quack!"));
-                }}
-              />
-              <div id="speech" role="status" className={speech ? "pop" : ""}>
-                {speech}
-              </div>
-            </div>
-          </div>
-          <Bolts />
+      )}
+      <h1 className={basic ? "" : "sr"}>
+        Font Wash <span>{t("海边邮局", "Seaside Post")}</span>
+      </h1>
+      <input
+        type="file"
+        hidden
+        id="font-file"
+        ref={file}
+        accept=".woff2,.woff,.otf,.ttf"
+        aria-label={t("本机字体文件", "Local font file")}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) load(f);
+        }}
+      />
+      <header className="brass">
+        {!basic && (
           <button
-            id="latch"
-            className={result ? "blue ready" : "blue"}
-            aria-label={t("预览对照与 CSS", "Preview and CSS")}
+            ref={view}
+            data-key="view"
+            className="view"
             onClick={() => {
-              sounds.tick();
-              scene.current?.spin();
-              setPanel("compare");
+              paper.current?.blur();
+              setNear(!near);
             }}
           >
-            {result ? t("对照 · CSS", "CSS") : t("预览", "View")}
+            {near ? <ArrowLeft /> : <Mail />}
+            {near ? t("返回全景", "Back") : t("走近打字机", "Go to desk")}
+          </button>
+        )}
+        <button
+          id="sound"
+          title={muted ? t("开启声音", "Enable sound") : t("静音", "Mute")}
+          aria-label={muted ? t("开启声音", "Enable sound") : t("静音", "Mute")}
+          aria-pressed={muted}
+          onClick={() => setMuted(audio.toggle())}
+        >
+          {muted ? <VolumeX /> : <Volume2 />}
+        </button>
+        <button aria-label={t("重置", "Reset")} title={t("重置", "Reset")} data-key="reset" onClick={reset}>
+          <RotateCcw />
+        </button>
+        <button
+          id="language"
+          onClick={() => {
+            setEn(!en);
+            try {
+              localStorage.setItem(languageKey, en ? "zh" : "en");
+            } catch {}
+          }}
+        >
+          {t("EN", "中")}
+        </button>
+        <button
+          className="mode"
+          aria-label={t("切换基础模式或三维场景", "Switch editor mode")}
+          title={basic ? t("打开三维邮局", "3D post office") : t("基础模式", "Basic editor")}
+          onClick={toggle}
+        >
+          {basic ? t("三维邮局", "3D") : <Accessibility />}
+        </button>
+      </header>
+      <nav className="filing" aria-label={t("信件夹", "Letter file")}>
+        <button
+          className="plate import-tab"
+          aria-label={t("文案与规则，导入 TXT 或 JSON", "Text and rules, import TXT or JSON")}
+          title={t(
+            "信笺全文、导入文案、选择字符范围",
+            "Full letter, import text and select character sets",
+          )}
+          onClick={() => tab("rules")}
+        >
+          <FileInput />
+          <span>{t("文案与规则", "Text & rules")}</span>
+          <b>{total}</b>
+          {app.rules.length > 0 && <small>+{picked.added}</small>}
+        </button>
+        <button
+          className="status"
+          aria-label={t("缺字检查 ", "Coverage ") + kept.length + "/" + total}
+          title={t("覆盖与缺字定位", "Coverage")}
+          data-warning={!!missing.length}
+          onClick={() => tab("check")}
+        >
+          <ShieldCheck />
+          {missing.length ? (
+            t("缺 " + missing.length + " 字", missing.length + " missing")
+          ) : (
+            <span>{t("查缺字", "Check")}</span>
+          )}
+        </button>
+        <button
+          id="latch"
+          aria-label={t("预览对照与 CSS", "Preview and CSS")}
+          onClick={() => tab("compare")}
+        >
+          <BookOpen />
+          <span>{result ? t("对照 · CSS", "CSS") : t("校样", "Proof")}</span>
+        </button>
+      </nav>
+      {basic && (
+        <p>{help || t("基础模式 · 所有文件仅在本机处理", "Basic editor · On-device processing")}</p>
+      )}
+      <textarea
+        ref={paper}
+        id="edit"
+        aria-label={t("需要保留的文字", "Text to keep")}
+        style={{ fontFamily: source?.face.family }}
+        spellCheck={false}
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="off"
+        value={text}
+        placeholder={t("输入文字", "Type here")}
+        onChange={(e) => edit(e.target.value)}
+        onCompositionStart={() => (compose.current = true)}
+        onCompositionEnd={() => {
+          compose.current = false;
+          engine?.press("type");
+          audio.play("type");
+        }}
+        onFocus={() => {
+          if (!basic) {
+            setNear(true);
+            const c = canvas.current;
+            if (c && matchMedia("(pointer:coarse)").matches) c.style.height = c.clientHeight + "px";
+          }
+        }}
+        onBlur={() => {
+          if (canvas.current) canvas.current.style.height = "";
+        }}
+      />
+      {!basic && (
+        <div className="editing" onPointerDown={(e) => e.preventDefault()}>
+          <button onClick={() => paper.current?.select()}>{t("全选", "All")}</button>
+          <button onClick={paste}>{t("粘贴", "Paste")}</button>
+          <button
+            onClick={(event) => {
+              paper.current?.blur();
+              if (!event.detail) view.current?.focus();
+            }}
+          >
+            {t("完成", "Done")}
           </button>
         </div>
-        <button
-          id="sock"
-          className="p"
-          aria-label={t("找另一只袜子", "Find the matching sock")}
-          onClick={() => {
-            sounds.pair();
-            scene.current?.pair();
-            say(t("配成一双！", "A pair!"));
-          }}
-        >
-          <Sock />
-        </button>
-        <button
-          className="p plate cream"
-          onClick={() => setPanel("rules")}
-          aria-label={t("保留规则与文件名", "Rules and file name")}
-        >
-          <i className="screw" />
-          <span id="count" className={count > 999 ? "wide" : count > 99 ? "long" : ""}>
-            <strong>{count}</strong> {t("个字符", "chars")}
-          </span>
-          {note && (
-            <small>
-              {note} +{app.picked.added}
-            </small>
-          )}
-          <i className="screw" />
-        </button>
-        <button
-          className={"p status" + (missing.length || incompatible ? " warning" : "")}
-          onClick={() => setPanel("check")}
-          aria-label={t("缺字检查", "Coverage") + " " + kept.length + "/" + count}
-        >
-          <i className="lamp" />
-          <span>
-            {!missing.length && <LockKeyhole />}
-            {status}
-            <ChevronRight />
-          </span>
-        </button>
-        <Dial
-          value={format}
-          change={(f) => {
-            if (f !== format) {
-              sounds.tick();
-              app.changeFormat(f);
-              setDismissed("");
-            }
-          }}
-          t={t}
-        />
-        <button
-          className="p blue"
-          id="start"
-          aria-label={running ? t("取消", "Cancel") : caption}
-          disabled={!running && (!!stage || (!!source && !app.picked.chars.some((c) => !/\s/u.test(c))))}
-          onClick={() => void go()}
-        >
-          <span>{caption}</span>
-          {running && <small>{t("取消", "Cancel")}</small>}
-        </button>
-        <div className="p outlet orange" />
-        {result && <Receipt app={app} t={t} rip={sounds.rip} key={result.url} />}
-        <canvas className="full grain" ref={cloth} aria-hidden />
-        <div className="sr" role="status">
-          {result
-            ? t("压缩完成，已核验", "Subset verified")
-            : stage
-              ? t(...stageNames[stage])
-              : source
-                ? t("字体预览已就绪", "Font ready")
-                : ""}
-        </div>
-      </div>
-      {dragging && (
-        <div className="dropzone">{t("放入字体或 TXT / JSON 文案", "Drop a font, TXT or JSON")}</div>
       )}
-      {problem && problem !== dismissed && (
+      <div className="shortcuts">
+        {(["latin", "song", "bold"] as const).map((v, i) => (
+          <button key={v} aria-pressed={!!source && app.ribbon === i} onClick={() => action(v)}>
+            {[t("打字字带", "Type"), t("宋体字带", "Serif"), t("黑体字带", "Sans")][i]}
+          </button>
+        ))}
+        {!basic && (
+          <>
+            <button id="duck" onClick={() => action("duck")}>
+              {t("逗逗小黄鸭", "Duck")}
+            </button>
+            <button onClick={() => action("pair")}>{t("邮包彩蛋", "Mailbag")}</button>
+          </>
+        )}
+      </div>
+      <Controls app={app} t={t} action={action} plain={basic} busy={running} />
+      {basic && result && source && (
+        <p className="summary">
+          {filename} · {formatBytes(source.buffer.byteLength)} → {formatBytes(result.buffer.byteLength)} ·{" "}
+          {Math.max(1, Math.round(app.elapsed))} ms
+        </p>
+      )}
+      {idle && (
+        <section className="boot" role="status">
+          <strong>Font Wash</strong>
+          {t("正在打开海边邮局…", "Opening the post office…")}
+          <button onClick={toggle}>{t("使用基础模式", "Basic editor")}</button>
+        </section>
+      )}
+      {drag && (
+        <div className="dropzone">
+          {t("放入一个字体、TXT 或 JSON 文件", "Drop a font, TXT or JSON file")}
+        </div>
+      )}
+      {problem && problem !== dismiss ? (
         <div className="notice" role="alert">
           {explain(t, problem)}
-          {!source && (
-            <button
-              onClick={() => {
-                setDismissed("");
-                void app.choose();
-              }}
-            >
-              {t("恢复示例", "Load sample")}
-            </button>
-          )}
+          {!source && <button onClick={() => load()}>{t("恢复示例", "Load sample")}</button>}
           <button
             aria-label={t("关闭", "Close")}
             onClick={() => {
-              setDismissed(problem);
-              setFileError("");
+              setDismiss(problem);
+              setIssue("");
             }}
           >
             <X />
           </button>
         </div>
-      )}
+      ) : stage && !idle ? (
+        <div className="notice" role="status">
+          {t(...stages[stage])}
+          <button onClick={cancel}>{t("取消", "Cancel")}</button>
+        </div>
+      ) : notice ? (
+        <output className="notice">{notice}</output>
+      ) : null}
+      <div className="sr" role="status">
+        {result
+          ? t("压缩完成，已核验", "Subset verified")
+          : source
+            ? t("字体预览已就绪", "Font ready")
+            : ""}
+      </div>
       {panel && (
         <Drawer
-          t={t}
           app={app}
+          t={t}
           tab={panel}
           change={setPanel}
           pick={pick}
-          close={close}
           locate={locate}
-          confirm={() => void go(true)}
-          dropped={dropped}
+          close={close}
+          dropped={drop}
+          consumed={() => setDrop(undefined)}
+          confirm={(v) => void go(v)}
         />
       )}
     </main>
