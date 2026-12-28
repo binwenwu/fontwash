@@ -2,6 +2,8 @@
 
 在 [Font Wash 海边邮局](https://fontwash.cd404.com/) 把字体精简成一封信需要的字符。点桌上的打字机走近，也可以直接进入 [桌边](https://fontwash.cd404.com/?view=desk) 或 [基础模式](https://fontwash.cd404.com/?mode=basic)。字体和文字在浏览器本地处理。
 
+[![海边邮局全景，窗前的打字机和远处的灯塔](docs/screenshots/post-office.webp)](https://fontwash.cd404.com/)
+
 ## 寄出第一封信
 
 1. 直接用「见字如面 / Dear June,」试用。点航空信笺编辑，或把文字粘到右上角「文案与规则」的全文编辑框。桌上的信束也能打开这个窗口。
@@ -10,6 +12,11 @@
 4. 点桌上的邮戳或「查缺字」查看覆盖。点缺字定位原文，规则额外带入的字符单独标明。没有可见覆盖时停止，部分覆盖须确认后才能导出。系统补字只用于显示。
 5. 点按或拖动机身拨杆选格式。下拉或点按红杆压缩，键盘也可用 ⌘/Ctrl + Enter。处理中可取消或按 Esc。点回执或向下拖动下载，可重复领取。改动文案、规则、格式或字体后，上次的结果自动失效。
 6. 在「校样 / 对照 · CSS」查看同字号的原字体和已下载格式的子集，核对体积、耗时、字形数，改文件名或复制 `@font-face`。回执上的 CSS 也可直接复制。把下载文件放在样式表所在目录。
+
+<p align="center">
+  <a href="docs/screenshots/typewriter-receipt.webp"><img src="docs/screenshots/typewriter-receipt.webp" width="600" alt="打字机近景与盖好邮戳的字体压缩回执"></a>
+  <a href="docs/screenshots/mobile.webp"><img src="docs/screenshots/mobile.webp" width="156" alt="手机竖屏下，字带抽屉移到键盘下方"></a>
+</p>
 
 Tab 可依次访问操作，格式控件支持方向键、Home 和 End。输入时可点「完成」收起软键盘。左上角可返回全景、静音和复位。界面支持中文和英文。开启减少动效时，镜头直接切换。基础模式保留相同的 Worker、编辑、覆盖检查、对照和下载功能。
 
